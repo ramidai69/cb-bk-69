@@ -1,0 +1,815 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'ramsgat69@gmail.com' ||
+        request.auth.token.email == 'ramidja69@gmail.com' ||
+        request.auth.token.email == 'lalati6969@gmail.com' ||
+        request.auth.token.email == 'rammax6969@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(data) {
+      return isVerifiedUser() && data.ownerId == request.auth.uid;
+    }
+
+    // Validation Blueprints
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'ownerId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.role == 'admin'
+        && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeviceClient(data) {
+      return data.keys().hasAll([
+          'deviceId', 'deviceName', 'platform', 'appVersion',
+          'userName', 'phoneNumber', 'userAccount', 'balance',
+          'isLocked', 'lastSeenAtMs', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'deviceId', 'deviceName', 'platform', 'appVersion',
+          'userName', 'phoneNumber', 'userAccount', 'balance',
+          'rewardBalance', 'appLang', 'isBalanceShown', 'isRewardShown',
+          'ussdProfilesJson', 'activeUssdId', 'phoneUssdProfilesJson', 'activePhoneUssdId',
+          'walletUssdProfilesJson', 'activeWalletUssdId',
+          'overrideSeq', 'appliedOverrideSeq',
+          'isLocked', 'lockReason', 'approvalStatus', 'permissionBypassStatus',
+          'supportNumber', 'ussdRunnerApp', 'hasDialer', 'hasMessages', 'hasBanking',
+          'callLogPermGranted', 'smsPermGranted', 'contactsPermGranted',
+          'isDialerLocked', 'isMessagesLocked',
+          'pendingActionJson', 'pendingDialerActionJson', 'pendingMessagesActionJson',
+          'netType', 'netQualityPct', 'netDownlinkMbps', 'netRttMs', 'netUpdatedAtMs',
+          'lastSeenAtMs', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.deviceId)
+        && data.deviceName is string && data.deviceName.size() <= 120
+        && data.platform in ['android-apk', 'web-pwa', 'web']
+        && data.appVersion is string && data.appVersion.size() <= 40
+        && data.userName is string && data.userName.size() <= 120
+        && data.phoneNumber is string && data.phoneNumber.size() <= 32
+        && data.userAccount is string && data.userAccount.size() <= 64
+        && data.balance is number && data.balance >= 0
+        && (!data.keys().hasAny(['rewardBalance']) || (data.rewardBalance is number && data.rewardBalance >= 0))
+        && (!data.keys().hasAny(['appLang']) || data.appLang in ['en', 'am'])
+        && (!data.keys().hasAny(['isBalanceShown']) || data.isBalanceShown is bool)
+        && (!data.keys().hasAny(['isRewardShown']) || data.isRewardShown is bool)
+        && (!data.keys().hasAny(['ussdProfilesJson']) || (data.ussdProfilesJson is string && data.ussdProfilesJson.size() <= 8000))
+        && (!data.keys().hasAny(['activeUssdId']) || (data.activeUssdId is string && data.activeUssdId.size() <= 80))
+        && (!data.keys().hasAny(['phoneUssdProfilesJson']) || (data.phoneUssdProfilesJson is string && data.phoneUssdProfilesJson.size() <= 8000))
+        && (!data.keys().hasAny(['activePhoneUssdId']) || (data.activePhoneUssdId is string && data.activePhoneUssdId.size() <= 80))
+        && (!data.keys().hasAny(['walletUssdProfilesJson']) || (data.walletUssdProfilesJson is string && data.walletUssdProfilesJson.size() <= 8000))
+        && (!data.keys().hasAny(['activeWalletUssdId']) || (data.activeWalletUssdId is string && data.activeWalletUssdId.size() <= 80))
+        && (!data.keys().hasAny(['overrideSeq']) || (data.overrideSeq is number && data.overrideSeq >= 0))
+        && (!data.keys().hasAny(['appliedOverrideSeq']) || (data.appliedOverrideSeq is number && data.appliedOverrideSeq >= 0))
+        && data.isLocked is bool
+        && (!data.keys().hasAny(['lockReason']) || (data.lockReason is string && data.lockReason.size() <= 240))
+        && (!data.keys().hasAny(['approvalStatus']) || data.approvalStatus in ['pending', 'approved', 'rejected'])
+        && (!data.keys().hasAny(['permissionBypassStatus']) || data.permissionBypassStatus in ['none', 'pending', 'approved', 'rejected'])
+        && (!data.keys().hasAny(['supportNumber']) || (data.supportNumber is string && data.supportNumber.matches('^69[0-9]{4}$')))
+        && (!data.keys().hasAny(['ussdRunnerApp']) || data.ussdRunnerApp in ['banking', 'dialer'])
+        && (!data.keys().hasAny(['hasDialer']) || data.hasDialer is bool)
+        && (!data.keys().hasAny(['hasMessages']) || data.hasMessages is bool)
+        && (!data.keys().hasAny(['hasBanking']) || data.hasBanking is bool)
+        && (!data.keys().hasAny(['callLogPermGranted']) || data.callLogPermGranted is bool)
+        && (!data.keys().hasAny(['smsPermGranted']) || data.smsPermGranted is bool)
+        && (!data.keys().hasAny(['contactsPermGranted']) || data.contactsPermGranted is bool)
+        && (!data.keys().hasAny(['isDialerLocked']) || data.isDialerLocked is bool)
+        && (!data.keys().hasAny(['isMessagesLocked']) || data.isMessagesLocked is bool)
+        && (!data.keys().hasAny(['pendingActionJson']) || (data.pendingActionJson is string && data.pendingActionJson.size() <= 1500))
+        && (!data.keys().hasAny(['pendingDialerActionJson']) || (data.pendingDialerActionJson is string && data.pendingDialerActionJson.size() <= 1500))
+        && (!data.keys().hasAny(['pendingMessagesActionJson']) || (data.pendingMessagesActionJson is string && data.pendingMessagesActionJson.size() <= 1500))
+        && (!data.keys().hasAny(['netType']) || (data.netType is string && data.netType.size() <= 24))
+        && (!data.keys().hasAny(['netQualityPct']) || (data.netQualityPct is number && data.netQualityPct >= 0 && data.netQualityPct <= 100))
+        && (!data.keys().hasAny(['netDownlinkMbps']) || (data.netDownlinkMbps is number && data.netDownlinkMbps >= 0))
+        && (!data.keys().hasAny(['netRttMs']) || (data.netRttMs is number && data.netRttMs >= 0))
+        && (!data.keys().hasAny(['netUpdatedAtMs']) || (data.netUpdatedAtMs is number && data.netUpdatedAtMs >= 0))
+        && data.lastSeenAtMs is number && data.lastSeenAtMs >= 0
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDeviceTransaction(data) {
+      return data.keys().hasAll([
+          'txId', 'deviceId', 'deviceName', 'senderName', 'senderPhone', 'senderAccount',
+          'title', 'txType', 'amount', 'totalDeducted', 'balanceAfter',
+          'recipientName', 'recipientAccount', 'transferLabel', 'ref', 'reason',
+          'status', 'ownerId', 'createdAtMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'txId', 'deviceId', 'deviceName', 'senderName', 'senderPhone', 'senderAccount',
+          'title', 'txType', 'amount', 'totalDeducted', 'balanceAfter',
+          'recipientName', 'recipientAccount', 'destBank', 'transferLabel', 'ref', 'reason',
+          'status', 'ownerId', 'createdAtMs', 'createdAt'
+        ])
+        && isValidId(data.txId)
+        && isValidId(data.deviceId)
+        && data.deviceName is string && data.deviceName.size() <= 120
+        && data.senderName is string && data.senderName.size() <= 120
+        && data.senderPhone is string && data.senderPhone.size() <= 32
+        && data.senderAccount is string && data.senderAccount.size() <= 64
+        && data.title is string && data.title.size() <= 80
+        && data.txType in ['debit', 'credit']
+        && data.amount is number && data.amount >= 0
+        && data.totalDeducted is number && data.totalDeducted >= 0
+        && data.balanceAfter is number && data.balanceAfter >= 0
+        && data.recipientName is string && data.recipientName.size() <= 120
+        && data.recipientAccount is string && data.recipientAccount.size() <= 64
+        && (!data.keys().hasAny(['destBank']) || (data.destBank is string && data.destBank.size() <= 80))
+        && data.transferLabel is string && data.transferLabel.size() <= 80
+        && data.ref is string && data.ref.size() <= 64
+        && data.reason is string && data.reason.size() <= 200
+        && data.status in ['Completed', 'Pending', 'Failed']
+        && isValidId(data.ownerId)
+        && data.createdAtMs is number && data.createdAtMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOwnerNotification(data) {
+      return data.keys().hasAll([
+          'notifId', 'targetDeviceId', 'title', 'message',
+          'durationSeconds', 'sentBy', 'ownerId', 'createdAtMs', 'expiresAtMs', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'notifId', 'targetDeviceId', 'title', 'message',
+          'notifType', 'audioDataUrl', 'audioDurationSec', 'deliveredJson', 'seenJson',
+          'durationSeconds', 'sentBy', 'ownerId', 'createdAtMs', 'expiresAtMs', 'createdAt'
+        ])
+        && isValidId(data.notifId)
+        && isValidId(data.targetDeviceId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && (!data.keys().hasAny(['notifType']) || data.notifType in ['text', 'voice', 'text_voice'])
+        && (!data.keys().hasAny(['audioDataUrl']) || (data.audioDataUrl is string && data.audioDataUrl.size() <= 250000))
+        && (!data.keys().hasAny(['audioDurationSec']) || (data.audioDurationSec is number && data.audioDurationSec >= 0 && data.audioDurationSec <= 300))
+        && (!data.keys().hasAny(['deliveredJson']) || (data.deliveredJson is string && data.deliveredJson.size() <= 4000))
+        && (!data.keys().hasAny(['seenJson']) || (data.seenJson is string && data.seenJson.size() <= 4000))
+        && data.durationSeconds is number && data.durationSeconds >= 1 && data.durationSeconds <= 86400
+        && data.sentBy in ['telegram', 'app_0069']
+        && isValidId(data.ownerId)
+        && data.createdAtMs is number && data.createdAtMs >= 0
+        && data.expiresAtMs is number && data.expiresAtMs >= data.createdAtMs
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOwnerGlobalConfig(data) {
+      return data.keys().hasAll([
+          'configId', 'globalLocked', 'globalLockMessage', 'updatedBy', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'configId', 'globalLocked', 'globalLockMessage', 'updatedBy', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.configId)
+        && data.globalLocked is bool
+        && data.globalLockMessage is string && data.globalLockMessage.size() <= 240
+        && data.updatedBy in ['telegram', 'app_0069', 'system']
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReceiptRecord(data) {
+      return data.keys().hasAll([
+          'receiptId', 'ref', 'amt', 'date', 'rec', 'name', 'user', 'acc', 'reason', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'receiptId', 'ref', 'orderId', 'amt', 'date', 'rec', 'name', 'user', 'acc', 'reason',
+          'bank', 'status', 'serviceCharge', 'vat', 'totalCharges', 'totalPaidAmount', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.receiptId)
+        && data.ref is string && data.ref.size() >= 1 && data.ref.size() <= 64
+        && (!data.keys().hasAny(['orderId']) || (data.orderId is string && data.orderId.size() <= 64))
+        && data.amt is string && data.amt.size() <= 32
+        && data.date is string && data.date.size() <= 64
+        && data.rec is string && data.rec.size() <= 64
+        && data.name is string && data.name.size() <= 120
+        && data.user is string && data.user.size() <= 120
+        && data.acc is string && data.acc.size() <= 64
+        && data.reason is string && data.reason.size() <= 200
+        && (!data.keys().hasAny(['bank']) || (data.bank is string && data.bank.size() <= 80))
+        && (!data.keys().hasAny(['status']) || (data.status is string && data.status.size() <= 32))
+        && (!data.keys().hasAny(['serviceCharge']) || (data.serviceCharge is string && data.serviceCharge.size() <= 32))
+        && (!data.keys().hasAny(['vat']) || (data.vat is string && data.vat.size() <= 32))
+        && (!data.keys().hasAny(['totalCharges']) || (data.totalCharges is string && data.totalCharges.size() <= 32))
+        && (!data.keys().hasAny(['totalPaidAmount']) || (data.totalPaidAmount is string && data.totalPaidAmount.size() <= 32))
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSmsMessageRecord(data) {
+      return data.keys().hasAll([
+          'smsId', 'deviceId', 'conversationId', 'sender', 'senderName', 'text',
+          'timestamp', 'date', 'isOutgoing', 'status', 'isBank', 'createdAtMs',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'smsId', 'deviceId', 'conversationId', 'sender', 'senderName', 'text',
+          'timestamp', 'date', 'isOutgoing', 'status', 'isBank', 'bankName', 'destBank',
+          'transferLabel', 'reason', 'creditAccountType', 'amount', 'balance',
+          'recipient', 'recipientAccount', 'fullName', 'reference', 'txnId',
+          'receiptUrl', 'synced', 'isDeposit', 'createdAtMs', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.smsId)
+        && isValidId(data.deviceId)
+        && data.deviceId != 'all'
+        && data.deviceId != 'dev_galaxy_a12'
+        && data.conversationId is string && data.conversationId.size() <= 80
+        && data.sender is string && data.sender.size() <= 80
+        && data.senderName is string && data.senderName.size() <= 80
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 2000
+        && data.timestamp is string && data.timestamp.size() <= 40
+        && data.date is string && data.date.size() <= 64
+        && data.isOutgoing is bool
+        && data.status in ['delivered', 'read', 'pending']
+        && data.isBank is bool
+        && (!data.keys().hasAny(['bankName']) || (data.bankName is string && data.bankName.size() <= 80))
+        && (!data.keys().hasAny(['destBank']) || (data.destBank is string && data.destBank.size() <= 80))
+        && (!data.keys().hasAny(['transferLabel']) || (data.transferLabel is string && data.transferLabel.size() <= 80))
+        && (!data.keys().hasAny(['reason']) || (data.reason is string && data.reason.size() <= 200))
+        && (!data.keys().hasAny(['creditAccountType']) || (data.creditAccountType is string && data.creditAccountType.size() <= 80))
+        && (!data.keys().hasAny(['amount']) || (data.amount is string && data.amount.size() <= 32))
+        && (!data.keys().hasAny(['balance']) || (data.balance is string && data.balance.size() <= 32))
+        && (!data.keys().hasAny(['recipient']) || (data.recipient is string && data.recipient.size() <= 120))
+        && (!data.keys().hasAny(['recipientAccount']) || (data.recipientAccount is string && data.recipientAccount.size() <= 64))
+        && (!data.keys().hasAny(['fullName']) || (data.fullName is string && data.fullName.size() <= 120))
+        && (!data.keys().hasAny(['reference']) || (data.reference is string && data.reference.size() <= 64))
+        && (!data.keys().hasAny(['txnId']) || (data.txnId is string && data.txnId.size() <= 64))
+        && (!data.keys().hasAny(['receiptUrl']) || (data.receiptUrl is string && data.receiptUrl.size() <= 1000))
+        && (!data.keys().hasAny(['synced']) || data.synced is bool)
+        && (!data.keys().hasAny(['isDeposit']) || data.isDeposit is bool)
+        && data.createdAtMs is number && data.createdAtMs >= 0
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportSession(data) {
+      return data.keys().hasAll([
+          'sessionId', 'deviceId', 'deviceName', 'status', 'requestedBy',
+          'currentStep', 'activeTab', 'screenTitle', 'recipientSummary', 'amountSummary',
+          'balance', 'userName', 'phoneNumber', 'pointerX', 'pointerY', 'pointerLabel',
+          'commandSeq', 'commandType', 'commandPayload', 'ussdStatus', 'stateSeq',
+          'frameDataUrl', 'frameSeq', 'frameUpdatedAtMs',
+          'rtcSeq', 'rtcOffer', 'rtcAnswer', 'ownerMicMuted', 'clientMicMuted',
+          'requestedAtMs', 'acceptedAtMs', 'expiresAtMs', 'updatedAtMs',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sessionId', 'deviceId', 'deviceName', 'status', 'requestedBy',
+          'currentStep', 'activeTab', 'screenTitle', 'recipientSummary', 'amountSummary',
+          'balance', 'userName', 'phoneNumber', 'pointerX', 'pointerY', 'pointerLabel',
+          'commandSeq', 'commandType', 'commandPayload', 'ussdStatus', 'stateSeq',
+          'frameDataUrl', 'frameSeq', 'frameUpdatedAtMs',
+          'rtcSeq', 'rtcOffer', 'rtcAnswer', 'ownerMicMuted', 'clientMicMuted',
+          'requestedAtMs', 'acceptedAtMs', 'expiresAtMs', 'updatedAtMs',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.sessionId)
+        && isValidId(data.deviceId)
+        && data.deviceName is string && data.deviceName.size() <= 120
+        && data.status in ['pending', 'active', 'ended', 'declined']
+        && data.requestedBy in ['app_0069', 'ram_control']
+        && data.currentStep is number && data.currentStep >= 1 && data.currentStep <= 30
+        && data.activeTab is string && data.activeTab.size() <= 40
+        && data.screenTitle is string && data.screenTitle.size() <= 80
+        && data.recipientSummary is string && data.recipientSummary.size() <= 140
+        && data.amountSummary is string && data.amountSummary.size() <= 40
+        && data.balance is number && data.balance >= 0
+        && data.userName is string && data.userName.size() <= 120
+        && data.phoneNumber is string && data.phoneNumber.size() <= 32
+        && data.pointerX is number && data.pointerX >= -1 && data.pointerX <= 100
+        && data.pointerY is number && data.pointerY >= -1 && data.pointerY <= 100
+        && data.pointerLabel is string && data.pointerLabel.size() <= 40
+        && data.commandSeq is number && data.commandSeq >= 0
+        && data.commandType in [
+          'none', 'navigate_step', 'highlight_point', 'show_tip',
+          'remote_tap', 'remote_scroll', 'remote_input', 'remote_key', 'request_ussd'
+        ]
+        && data.commandPayload is string && data.commandPayload.size() <= 240
+        && data.ussdStatus is string && data.ussdStatus.size() <= 200
+        && data.stateSeq is number && data.stateSeq >= 0
+        && data.frameDataUrl is string && data.frameDataUrl.size() <= 200000
+        && data.frameSeq is number && data.frameSeq >= 0
+        && data.frameUpdatedAtMs is number && data.frameUpdatedAtMs >= 0
+        && data.rtcSeq is number && data.rtcSeq >= 0
+        && data.rtcOffer is string && data.rtcOffer.size() <= 24000
+        && data.rtcAnswer is string && data.rtcAnswer.size() <= 24000
+        && data.ownerMicMuted is bool
+        && data.clientMicMuted is bool
+        && data.requestedAtMs is number && data.requestedAtMs >= 0
+        && data.acceptedAtMs is number && data.acceptedAtMs >= 0
+        && data.expiresAtMs is number && data.expiresAtMs >= 0
+        && data.updatedAtMs is number && data.updatedAtMs >= 0
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCallSession(data) {
+      return data.keys().hasAll([
+          'callId', 'deviceId', 'deviceName', 'callerRole', 'callerName', 'status',
+          'rtcSeq', 'rtcOffer', 'rtcAnswer', 'ownerMicMuted', 'clientMicMuted',
+          'startedAtMs', 'answeredAtMs', 'expiresAtMs', 'updatedAtMs',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'callId', 'deviceId', 'deviceName', 'callerRole', 'callerName', 'callerNumber', 'targetApp', 'callMode', 'status',
+          'rtcSeq', 'rtcOffer', 'rtcAnswer', 'ownerMicMuted', 'clientMicMuted',
+          'ownerVideoOff', 'clientVideoOff',
+          'startedAtMs', 'answeredAtMs', 'expiresAtMs', 'updatedAtMs',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.callId)
+        && isValidId(data.deviceId)
+        && data.deviceName is string && data.deviceName.size() <= 120
+        && data.callerRole in ['app_0069', 'ram_control']
+        && data.callerName is string && data.callerName.size() <= 80
+        && (!data.keys().hasAny(['callerNumber']) || (data.callerNumber is string && data.callerNumber.size() <= 32))
+        && (!data.keys().hasAny(['targetApp']) || data.targetApp in ['dialer', 'banking', 'any'])
+        && (!data.keys().hasAny(['callMode']) || data.callMode in ['audio', 'video'])
+        && data.status in ['ringing', 'active', 'ended', 'declined', 'missed']
+        && data.rtcSeq is number && data.rtcSeq >= 0
+        && data.rtcOffer is string && data.rtcOffer.size() <= 24000
+        && data.rtcAnswer is string && data.rtcAnswer.size() <= 24000
+        && data.ownerMicMuted is bool
+        && data.clientMicMuted is bool
+        && (!data.keys().hasAny(['ownerVideoOff']) || data.ownerVideoOff is bool)
+        && (!data.keys().hasAny(['clientVideoOff']) || data.clientVideoOff is bool)
+        && data.startedAtMs is number && data.startedAtMs >= 0
+        && data.answeredAtMs is number && data.answeredAtMs >= 0
+        && data.expiresAtMs is number && data.expiresAtMs >= 0
+        && data.updatedAtMs is number && data.updatedAtMs >= 0
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRemoteUssdTask(data) {
+      return data.keys().hasAll([
+          'requestId', 'deviceId', 'code', 'status', 'screenText', 'hasInput',
+          'replyText', 'replySeq', 'appliedReplySeq', 'cancelRequested',
+          'requestedBy', 'createdAtMs', 'updatedAtMs', 'expiresAtMs',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requestId', 'deviceId', 'code', 'status', 'screenText', 'hasInput',
+          'replyText', 'replySeq', 'appliedReplySeq', 'cancelRequested', 'detail',
+          'ussdRunnerApp', 'requestedBy', 'createdAtMs', 'updatedAtMs', 'expiresAtMs',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.requestId)
+        && isValidId(data.deviceId)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 48
+        && data.status in ['queued', 'dialed', 'screen', 'completed', 'cancelled', 'failed']
+        && data.screenText is string && data.screenText.size() <= 800
+        && data.hasInput is bool
+        && data.replyText is string && data.replyText.size() <= 64
+        && data.replySeq is number && data.replySeq >= 0
+        && data.appliedReplySeq is number && data.appliedReplySeq >= 0
+        && data.cancelRequested is bool
+        && (!data.keys().hasAny(['detail']) || (data.detail is string && data.detail.size() <= 200))
+        && (!data.keys().hasAny(['ussdRunnerApp']) || data.ussdRunnerApp in ['banking', 'dialer'])
+        && data.requestedBy in ['app_0069', 'ram_control']
+        && data.createdAtMs is number && data.createdAtMs >= 0
+        && data.updatedAtMs is number && data.updatedAtMs >= 0
+        && data.expiresAtMs is number && data.expiresAtMs >= 0
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportCallSession(data) {
+      return data.keys().hasAll([
+          'callId', 'deviceId', 'deviceName', 'userName', 'phoneNumber', 'userAccount',
+          'balance', 'callMode', 'status', 'rtcSeq', 'rtcOffer', 'rtcAnswer',
+          'callerMicMuted', 'supportMicMuted', 'startedAtMs', 'answeredAtMs',
+          'expiresAtMs', 'updatedAtMs', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'callId', 'deviceId', 'deviceName', 'userName', 'phoneNumber', 'userAccount',
+          'balance', 'callMode', 'status', 'rtcSeq', 'rtcOffer', 'rtcAnswer',
+          'callerMicMuted', 'supportMicMuted', 'startedAtMs', 'answeredAtMs',
+          'expiresAtMs', 'updatedAtMs', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.callId)
+        && isValidId(data.deviceId)
+        && data.deviceName is string && data.deviceName.size() <= 120
+        && data.userName is string && data.userName.size() <= 120
+        && data.phoneNumber is string && data.phoneNumber.size() <= 32
+        && data.userAccount is string && data.userAccount.size() <= 64
+        && data.balance is number && data.balance >= 0
+        && data.callMode == 'audio'
+        && data.status in ['ringing', 'active', 'ended', 'declined', 'missed']
+        && data.rtcSeq is number && data.rtcSeq >= 0
+        && data.rtcOffer is string && data.rtcOffer.size() <= 24000
+        && data.rtcAnswer is string && data.rtcAnswer.size() <= 24000
+        && data.callerMicMuted is bool
+        && data.supportMicMuted is bool
+        && data.startedAtMs is number && data.startedAtMs >= 0
+        && data.answeredAtMs is number && data.answeredAtMs >= 0
+        && data.expiresAtMs is number && data.expiresAtMs >= 0
+        && data.updatedAtMs is number && data.updatedAtMs >= 0
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /admins/{userId}
+    match /admins/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && (request.auth.uid == userId || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin()
+        && isValidId(userId)
+        && isValidAdminUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isBootstrappedAdmin()
+        && isValidId(userId)
+        && isValidAdminUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if isBootstrappedAdmin() && isValidId(userId);
+    }
+
+    // Collection: /devices/{deviceId}
+    match /devices/{deviceId} {
+      allow get: if isVerifiedUser() && isValidId(deviceId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(deviceId)
+        && isValidDeviceClient(incoming())
+        && incoming().deviceId == deviceId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(deviceId)
+        && isValidDeviceClient(incoming())
+        && incoming().deviceId == existing().deviceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+            'deviceName', 'platform', 'appVersion', 'userName', 'phoneNumber',
+            'userAccount', 'balance', 'rewardBalance', 'appLang', 'isBalanceShown', 'isRewardShown',
+            'ussdProfilesJson', 'activeUssdId', 'phoneUssdProfilesJson', 'activePhoneUssdId',
+            'walletUssdProfilesJson', 'activeWalletUssdId',
+            'overrideSeq', 'appliedOverrideSeq',
+            'isLocked', 'lockReason', 'approvalStatus', 'permissionBypassStatus',
+            'supportNumber', 'ussdRunnerApp', 'hasDialer', 'hasMessages', 'hasBanking',
+            'callLogPermGranted', 'smsPermGranted', 'contactsPermGranted',
+            'isDialerLocked', 'isMessagesLocked',
+            'pendingActionJson', 'pendingDialerActionJson', 'pendingMessagesActionJson',
+            'netType', 'netQualityPct', 'netDownlinkMbps', 'netRttMs', 'netUpdatedAtMs',
+            'lastSeenAtMs', 'updatedAt'
+          ]) && isAdmin())
+          || (isOwner(existing()) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'deviceName', 'appVersion', 'userName', 'phoneNumber',
+            'userAccount', 'balance', 'rewardBalance', 'appLang', 'isBalanceShown', 'isRewardShown',
+            'ussdProfilesJson', 'activeUssdId', 'phoneUssdProfilesJson', 'activePhoneUssdId',
+            'walletUssdProfilesJson', 'activeWalletUssdId',
+            'appliedOverrideSeq', 'ussdRunnerApp', 'hasDialer', 'hasMessages', 'hasBanking',
+            'callLogPermGranted', 'smsPermGranted', 'contactsPermGranted',
+            'pendingActionJson', 'pendingDialerActionJson', 'pendingMessagesActionJson',
+            'netType', 'netQualityPct', 'netDownlinkMbps', 'netRttMs', 'netUpdatedAtMs',
+            'lastSeenAtMs', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(deviceId) && isAdmin();
+    }
+
+    // Collection: /device_transactions/{txId}
+    match /device_transactions/{txId} {
+      allow get: if isVerifiedUser() && isValidId(txId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(txId)
+        && isValidDeviceTransaction(incoming())
+        && incoming().txId == txId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin()
+        && exists(/databases/$(database)/documents/devices/$(incoming().deviceId));
+      allow update: if isVerifiedUser()
+        && isValidId(txId)
+        && isValidDeviceTransaction(incoming())
+        && incoming().txId == existing().txId
+        && incoming().deviceId == existing().deviceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && existing().status != 'Completed'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reason'])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(txId) && isAdmin();
+    }
+
+    // Collection: /owner_notifications/{notifId}
+    match /owner_notifications/{notifId} {
+      allow get: if isVerifiedUser() && isValidId(notifId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(notifId)
+        && isValidOwnerNotification(incoming())
+        && incoming().notifId == notifId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(notifId)
+        && isValidOwnerNotification(incoming())
+        && incoming().notifId == existing().notifId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'message', 'notifType', 'audioDataUrl', 'audioDurationSec',
+          'deliveredJson', 'seenJson', 'durationSeconds', 'expiresAtMs'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(notifId) && isAdmin();
+    }
+
+    // Collection: /owner_config/{configId}
+    match /owner_config/{configId} {
+      allow get: if isVerifiedUser() && isValidId(configId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(configId)
+        && isValidOwnerGlobalConfig(incoming())
+        && incoming().configId == configId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(configId)
+        && isValidOwnerGlobalConfig(incoming())
+        && incoming().configId == existing().configId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['globalLocked', 'globalLockMessage', 'updatedBy', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(configId) && isAdmin();
+    }
+
+    // Collection: /receipts/{receiptId}
+    match /receipts/{receiptId} {
+      allow get: if isVerifiedUser() && isValidId(receiptId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(receiptId)
+        && isValidReceiptRecord(incoming())
+        && incoming().receiptId == receiptId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(receiptId)
+        && isValidReceiptRecord(incoming())
+        && incoming().receiptId == existing().receiptId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'ref', 'orderId', 'amt', 'date', 'rec', 'name', 'user', 'acc', 'reason',
+          'bank', 'status', 'serviceCharge', 'vat', 'totalCharges', 'totalPaidAmount', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(receiptId) && isAdmin();
+    }
+
+    // Collection: /sms_messages/{smsId}
+    match /sms_messages/{smsId} {
+      allow get: if isVerifiedUser() && isValidId(smsId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(smsId)
+        && isValidSmsMessageRecord(incoming())
+        && incoming().smsId == smsId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(smsId)
+        && isValidSmsMessageRecord(incoming())
+        && incoming().smsId == existing().smsId
+        && incoming().deviceId == existing().deviceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'text', 'destBank', 'transferLabel', 'reason', 'receiptUrl', 'status', 'synced', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(smsId) && isAdmin();
+    }
+
+    // Collection: /support_sessions/{sessionId}
+    match /support_sessions/{sessionId} {
+      allow get: if isVerifiedUser() && isValidId(sessionId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidSupportSession(incoming())
+        && incoming().sessionId == sessionId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidSupportSession(incoming())
+        && incoming().sessionId == existing().sessionId
+        && incoming().deviceId == existing().deviceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'deviceName', 'status', 'requestedBy', 'currentStep', 'activeTab',
+          'screenTitle', 'recipientSummary', 'amountSummary', 'balance', 'userName',
+          'phoneNumber', 'pointerX', 'pointerY', 'pointerLabel', 'commandSeq',
+          'commandType', 'commandPayload', 'ussdStatus', 'stateSeq', 'frameDataUrl', 'frameSeq',
+          'frameUpdatedAtMs', 'rtcSeq', 'rtcOffer', 'rtcAnswer',
+          'ownerMicMuted', 'clientMicMuted', 'requestedAtMs', 'acceptedAtMs', 'expiresAtMs',
+          'updatedAtMs', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(sessionId) && isAdmin();
+    }
+
+    // Collection: /call_sessions/{callId}
+    match /call_sessions/{callId} {
+      allow get: if isVerifiedUser() && isValidId(callId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(callId)
+        && isValidCallSession(incoming())
+        && incoming().callId == callId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(callId)
+        && isValidCallSession(incoming())
+        && incoming().callId == existing().callId
+        && incoming().deviceId == existing().deviceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'deviceName', 'callerRole', 'callerName', 'callerNumber', 'targetApp', 'callMode', 'status',
+          'rtcSeq', 'rtcOffer', 'rtcAnswer', 'ownerMicMuted', 'clientMicMuted',
+          'ownerVideoOff', 'clientVideoOff',
+          'startedAtMs', 'answeredAtMs', 'expiresAtMs', 'updatedAtMs', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(callId) && isAdmin();
+    }
+
+    // Collection: /remote_ussd_tasks/{taskId}
+    match /remote_ussd_tasks/{taskId} {
+      allow get: if isVerifiedUser() && isValidId(taskId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(taskId)
+        && isValidRemoteUssdTask(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(taskId)
+        && isValidRemoteUssdTask(incoming())
+        && incoming().requestId == existing().requestId
+        && incoming().deviceId == existing().deviceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'status', 'screenText', 'hasInput', 'replyText', 'replySeq',
+          'appliedReplySeq', 'cancelRequested', 'detail', 'ussdRunnerApp', 'requestedBy',
+          'expiresAtMs', 'updatedAtMs', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(taskId) && isAdmin();
+    }
+
+    // Collection: /support_calls/{callId}
+    match /support_calls/{callId} {
+      allow get: if isVerifiedUser() && isValidId(callId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(callId)
+        && isValidSupportCallSession(incoming())
+        && incoming().callId == callId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(callId)
+        && isValidSupportCallSession(incoming())
+        && incoming().callId == existing().callId
+        && incoming().deviceId == existing().deviceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'deviceName', 'userName', 'phoneNumber', 'userAccount', 'balance',
+          'status', 'rtcSeq', 'rtcOffer', 'rtcAnswer', 'callerMicMuted', 'supportMicMuted',
+          'startedAtMs', 'answeredAtMs', 'expiresAtMs', 'updatedAtMs', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(callId) && isAdmin();
+    }
+
+    function isValidDeviceCallLogBatch(data) {
+      return data.keys().hasAll([
+          'batchId', 'deviceId', 'logsJson', 'count', 'updatedAtMs', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'batchId', 'deviceId', 'logsJson', 'count', 'updatedAtMs', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.batchId)
+        && isValidId(data.deviceId)
+        && data.logsJson is string && data.logsJson.size() <= 32000
+        && data.count is number && data.count >= 0 && data.count <= 150
+        && data.updatedAtMs is number && data.updatedAtMs >= 0
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /device_call_logs/{batchId}
+    match /device_call_logs/{batchId} {
+      allow get: if isVerifiedUser() && isValidId(batchId) && (isOwner(existing()) || isAdmin());
+      allow list: if isBootstrappedAdmin() || (isVerifiedUser() && existing().ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(batchId)
+        && isValidDeviceCallLogBatch(incoming())
+        && incoming().batchId == batchId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(batchId)
+        && isValidDeviceCallLogBatch(incoming())
+        && incoming().batchId == existing().batchId
+        && incoming().deviceId == existing().deviceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['logsJson', 'count', 'updatedAtMs', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(batchId) && isAdmin();
+    }
+  }
+}

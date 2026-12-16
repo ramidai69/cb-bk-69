@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.next-dev/
+out/
+.env*.local
+android-cbebirr/local.properties
+android-cbebirr/.gradle/
+android-cbebirr/build/
+android-cbebirr/app/build/
+android-cbebirr/app/src/main/assets/web/
