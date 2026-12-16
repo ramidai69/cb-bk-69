@@ -401,13 +401,14 @@ export interface DeviceSyncResponse {
 }
 
 export function getOwnerApiBaseUrl(): string {
-  const defaultOrigin = 'https://paycbebirrcom.vercel.app';
+  const defaultOrigin = 'https://cbe-pay1-cbebirr-com.netlify.app';
   const getRemoteOverride = (): string => {
     try {
       const remote = localStorage.getItem('cbebirr_remote_api_base_v1')?.trim() || '';
       if (
         remote.startsWith('https://') &&
         !remote.includes('cbebirr-lovat.vercel.app') &&
+        !remote.includes('paycbebirrcom.vercel.app') &&
         !remote.includes('cbebirrplusbank.vercel.app') &&
         !remote.includes('run.app')
       ) {

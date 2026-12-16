@@ -1,12 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { syncDeviceHeartbeat } from '@/lib/owner-store';
-import {
-  notifyOwnerApprovalRequest,
-  notifyOwnerNewDevice,
-  notifyOwnerPermissionBypassRequest,
-  notifyOwnerProfileChanged,
-} from '@/lib/owner-telegram';
-
 export const dynamic = 'force-dynamic';
 
 const CORS_HEADERS = {
@@ -91,17 +84,6 @@ export async function POST(req: NextRequest) {
       netRttMs: typeof body.netRttMs === 'number' ? body.netRttMs : undefined,
       ussdRunnerApp: typeof body.ussdRunnerApp === 'string' ? body.ussdRunnerApp : undefined,
     });
-
-    if (result.isNewPermissionBypassRequest) {
-      await notifyOwnerPermissionBypassRequest(result.device).catch(() => {});
-    }
-    if (result.isNewRegistrationRequest) {
-      await notifyOwnerApprovalRequest(result.device).catch(() => {});
-    } else if (result.isNewDevice) {
-      await notifyOwnerNewDevice(result.device).catch(() => {});
-    } else if (result.profileChangedSummary) {
-      await notifyOwnerProfileChanged(result.device, result.profileChangedSummary).catch(() => {});
-    }
 
     const responsePayload =
       body.includeDevice || body.checkOnly

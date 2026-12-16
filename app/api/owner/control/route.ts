@@ -13,8 +13,6 @@ import {
   updateDeviceDetailsByOwner,
   updateDeviceUssdByOwner,
 } from '@/lib/owner-store';
-import { sendTelegramMessage } from '@/lib/owner-telegram';
-
 export const dynamic = 'force-dynamic';
 
 const CORS_HEADERS = {
@@ -60,11 +58,6 @@ export async function POST(req: NextRequest) {
     if (action === 'lock_all' || action === 'unlock_all') {
       const locked = action === 'lock_all';
       const config = await setGlobalLock(locked, 'app_0069', body.message);
-      await sendTelegramMessage(
-        locked
-          ? `🔒 <b>ALL devices LOCKED</b> via App Owner (<code>0069</code>).`
-          : `🔓 <b>ALL devices UNLOCKED</b> via App Owner (<code>0069</code>).`
-      ).catch(() => {});
       return NextResponse.json({ success: true, globalConfig: config }, { headers: CORS_HEADERS });
     }
 
@@ -79,9 +72,6 @@ export async function POST(req: NextRequest) {
       }
       const esc = (s: string) =>
         String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      await sendTelegramMessage(
-        `${locked ? '🔒 LOCKED' : '🔓 UNLOCKED'} device <b>${esc(device.deviceName)}</b> (<code>${esc(device.deviceId)}</code>) via App Owner (<code>0069</code>).`
-      ).catch(() => {});
       return NextResponse.json({ success: true, device }, { headers: CORS_HEADERS });
     }
 
@@ -96,9 +86,6 @@ export async function POST(req: NextRequest) {
       }
       const esc = (s: string) =>
         String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      await sendTelegramMessage(
-        `${approvalStatus === 'approved' ? '✅ <b>APPROVED</b>' : '❌ <b>REJECTED</b>'} device <b>${esc(device.deviceName)}</b> (<code>${esc(device.deviceId)}</code>)\n👤 ${esc(device.userName)} • 📞 ${esc(device.phoneNumber)} • 💳 ${esc(device.userAccount)}`
-      ).catch(() => {});
       return NextResponse.json({ success: true, device }, { headers: CORS_HEADERS });
     }
 
@@ -128,9 +115,6 @@ export async function POST(req: NextRequest) {
           : nextStatus === 'rejected'
             ? '🚫 <b>PERMISSION-FREE ENTRY DENIED</b>'
             : '🔒 <b>PERMISSION-FREE ENTRY REVOKED</b>';
-      await sendTelegramMessage(
-        `${label} for <b>${esc(device.deviceName)}</b> (<code>${esc(device.deviceId)}</code>) via App Owner.`
-      ).catch(() => {});
       return NextResponse.json({ success: true, device }, { headers: CORS_HEADERS });
     }
 
@@ -160,9 +144,6 @@ export async function POST(req: NextRequest) {
       const esc = (s: string) =>
         String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const voiceTag = notif.audioDataUrl ? ` 🎙️ Voice (${notif.audioDurationSec || 0}s)` : '';
-      await sendTelegramMessage(
-        `📢 <b>Notification sent via App Owner (<code>0069</code>)</b>${voiceTag}\nTarget: <code>${esc(notif.targetDeviceId)}</code> • Duration: ${notif.durationSeconds}s\nMessage: ${esc(notif.message)}`
-      ).catch(() => {});
       return NextResponse.json({ success: true, notification: notif }, { headers: CORS_HEADERS });
     }
 
@@ -216,10 +197,6 @@ export async function POST(req: NextRequest) {
 
       const esc = (s: string) =>
         String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      await sendTelegramMessage(
-        `✏️ <b>Device Details Updated via Owner (<code>0069</code>)</b>\n📱 <b>${esc(device.deviceName)}</b> (<code>${esc(device.deviceId)}</code>)\n👤 ${esc(device.userName)} • 📞 ${esc(device.phoneNumber)} • 💳 ${esc(device.userAccount)}\n💰 Bal: ${Number(device.balance || 0).toFixed(2)} ETB • Reward: ${Number(device.rewardBalance || 0).toFixed(2)} ETB • Lang: ${esc(device.appLang || 'en')}`
-      ).catch(() => {});
-
       return NextResponse.json({ success: true, device }, { headers: CORS_HEADERS });
     }
 
@@ -289,10 +266,6 @@ export async function POST(req: NextRequest) {
 
       const esc = (s: string) =>
         String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      await sendTelegramMessage(
-        `✳️ <b>Transfer USSD Settings Updated via Owner (<code>0069</code>)</b>\n📱 <b>${esc(device.deviceName)}</b> (<code>${esc(device.deviceId)}</code>)\n🏦 Step 6 Active: <code>${esc(device.activeUssdId || '')}</code>\n📞 Step 15 Active: <code>${esc(device.activePhoneUssdId || '')}</code>\n👛 Step 17 Active: <code>${esc(device.activeWalletUssdId || '')}</code>`
-      ).catch(() => {});
-
       return NextResponse.json({ success: true, device }, { headers: CORS_HEADERS });
     }
 

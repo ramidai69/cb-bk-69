@@ -996,20 +996,7 @@ export async function postOwnerAction(payload: Record<string, unknown>): Promise
 }
 
 export async function connectTelegramBotWebhook(): Promise<any> {
-  const baseUrl = getOwnerApiBaseUrl();
-  const res = await fetch(`${baseUrl}/api/owner/telegram/setup`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-owner-pin': OWNER_PIN,
-    },
-    body: JSON.stringify({ ownerPin: OWNER_PIN }),
-  });
-  const data = await res.json();
-  if (!res.ok || !data?.success) {
-    throw new Error(data?.error || 'Webhook registration failed');
-  }
-  return data;
+  return { success: false, error: 'Telegram bot disabled' };
 }
 
 // ---------- Low-Network Consent-Based Support View Helpers ----------

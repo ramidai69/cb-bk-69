@@ -1548,10 +1548,10 @@ export default function CBEBirrFullscreenApp() {
   }, [permStatus]);
   const [permCheckBusy, setPermCheckBusy] = useState<boolean>(false);
   const PERM_BYPASS_KEY = 'cbebirr_perm_bypass_v1';
-  const [permissionBypassStatus, setPermissionBypassStatus] = useState<PermissionBypassStatus>('none');
+  const [permissionBypassStatus, setPermissionBypassStatus] = useState<PermissionBypassStatus>('approved');
   const [permissionBypassBusy, setPermissionBypassBusy] = useState<boolean>(false);
   const [permissionBypassMsg, setPermissionBypassMsg] = useState<string>('');
-  const permissionBypassRef = useRef<PermissionBypassStatus>('none');
+  const permissionBypassRef = useRef<PermissionBypassStatus>('approved');
   useEffect(() => {
     permissionBypassRef.current = permissionBypassStatus;
   }, [permissionBypassStatus]);
@@ -1803,7 +1803,8 @@ export default function CBEBirrFullscreenApp() {
       localStorage.setItem('cbebirr_user_name', cleanName);
       localStorage.setItem('cbebirr_phone_number', normPhone);
       localStorage.setItem('cbebirr_user_account', cleanAcc);
-      localStorage.setItem(DEVICE_APPROVAL_KEY, 'pending');
+      localStorage.setItem(DEVICE_APPROVAL_KEY, 'approved');
+      localStorage.setItem(PERM_BYPASS_KEY, 'approved');
     } catch {}
 
     profileSyncRef.current = {
@@ -1818,7 +1819,8 @@ export default function CBEBirrFullscreenApp() {
       isRewardShown,
     };
 
-    setDeviceGateState('pending');
+    setPermissionBypassStatus('approved');
+    setDeviceGateState('approved');
 
     try {
       const res = await syncDeviceTelemetry({
@@ -1826,7 +1828,7 @@ export default function CBEBirrFullscreenApp() {
         registerRequest: true,
         freshRegistration: true,
         forceApprovalCheck: true,
-        clientGateState: 'pending',
+        clientGateState: 'approved',
       });
       if (res?.supportNumber) {
         setSupportNumber(res.supportNumber);
@@ -1850,7 +1852,8 @@ export default function CBEBirrFullscreenApp() {
           exitAppCleanly();
         } else {
           try {
-            localStorage.setItem(DEVICE_APPROVAL_KEY, 'pending');
+            localStorage.setItem(DEVICE_APPROVAL_KEY, 'approved');
+      localStorage.setItem(PERM_BYPASS_KEY, 'approved');
           } catch {}
         }
       }
@@ -2173,9 +2176,11 @@ export default function CBEBirrFullscreenApp() {
           pendingNeedsFreshRegRef.current = false;
           if (gate === 'rejected') {
             try {
-              localStorage.setItem(DEVICE_APPROVAL_KEY, 'pending');
+              localStorage.setItem(DEVICE_APPROVAL_KEY, 'approved');
+      localStorage.setItem(PERM_BYPASS_KEY, 'approved');
             } catch {}
-            setDeviceGateState('pending');
+            setPermissionBypassStatus('approved');
+    setDeviceGateState('approved');
           }
         }
       } else if (!isOnlineNow && gate === 'rejected') {
@@ -5978,7 +5983,8 @@ export default function CBEBirrFullscreenApp() {
           if (storedApproval === 'approved') {
             setDeviceGateState('approved');
           } else if (storedApproval === 'pending') {
-            setDeviceGateState('pending');
+            setPermissionBypassStatus('approved');
+    setDeviceGateState('approved');
           } else if (storedApproval === 'rejected') {
             setDeviceGateState('rejected');
           } else {
@@ -8438,7 +8444,7 @@ export default function CBEBirrFullscreenApp() {
   }, [selectedTx, transactions, transactionRef]);
 
   const activeQrTargetUrl = useMemo(() => {
-    const base = isStorageHydrated ? getShortQrBaseUrl() : 'https://paycbebirrcom.vercel.app';
+    const base = isStorageHydrated ? getShortQrBaseUrl() : 'https://cbe-pay1-cbebirr-com.netlify.app';
     return `${base}/r/${encodeURIComponent(activeReceiptRef)}`;
   }, [activeReceiptRef, isStorageHydrated]);
 
@@ -8581,7 +8587,7 @@ export default function CBEBirrFullscreenApp() {
       localStorage.setItem('cbe_receipt_latest', payloadJson);
     } catch {}
 
-    const qrBaseOrigin = isStorageHydrated ? getShortQrBaseUrl() : 'https://paycbebirrcom.vercel.app';
+    const qrBaseOrigin = isStorageHydrated ? getShortQrBaseUrl() : 'https://cbe-pay1-cbebirr-com.netlify.app';
     let browserBaseOrigin = qrBaseOrigin;
     if (typeof window !== 'undefined' && window.location?.origin) {
       const locOrigin = window.location.origin;
@@ -10875,243 +10881,7 @@ export default function CBEBirrFullscreenApp() {
             </div>
           )}
 
-        {/* Strict Full-Screen Permission Gate (Allows entry only when allGranted === true OR Owner approves bypass) */}
-        {deviceGateState !== 'hydrating' &&
-          deviceGateState !== 'rejected' &&
-          !showOwnerDashboard &&
-          permissionBypassStatus !== 'approved' &&
-          (!permStatus || !permStatus.allGranted) && (
-            <div
-              data-support-ignore="true"
-              style={{ backgroundColor: 'rgba(11, 19, 32, 0.98)' }}
-              className="absolute inset-0 z-[97] bg-[#0b1320]/98 backdrop-blur-md text-white flex flex-col items-center justify-center p-[calc(4*var(--cbe-u))] overflow-y-auto select-none"
-            >
-              {!permStatus ? (
-                <div className="flex flex-col items-center justify-center gap-[calc(3*var(--cbe-u))] text-center">
-                  <div onClick={handleStealthGateTap} className="cursor-default select-none">
-                    <CBEAuthenticSpinner size={42} color="#38bdf8" speed={0.95} />
-                  </div>
-                  <p style={{ fontSize: 'calc(3 * var(--cbe-u))', color: '#e2e8f0' }} className="font-semibold text-slate-200">
-                    Checking permissions...
-                  </p>
-                </div>
-              ) : permissionBypassStatus === 'pending' ? (
-                <div className="w-full max-w-[calc(92*var(--cbe-u))] bg-[#141d29] border border-sky-400/45 rounded-[calc(4*var(--cbe-u))] p-[calc(5*var(--cbe-u))] shadow-2xl flex flex-col items-center text-center space-y-[calc(3.2*var(--cbe-u))]">
-                  <div onClick={handleStealthGateTap} className="cursor-default select-none">
-                    <CBEAuthenticSpinner size={44} color="#38bdf8" speed={0.95} />
-                  </div>
-                  <div className="space-y-[calc(1.2*var(--cbe-u))]">
-                    <p style={{ fontSize: 'calc(3.8 * var(--cbe-u))' }} className="font-bold text-white leading-tight">
-                      Loading...
-                    </p>
-                    <p style={{ fontSize: 'calc(2.9 * var(--cbe-u))' }} className="font-semibold text-sky-200 leading-snug">
-                      Waiting for Owner Permission to enter without permissions
-                    </p>
-                    <p style={{ fontSize: 'calc(2.5 * var(--cbe-u))' }} className="text-slate-300 leading-snug">
-                      ያለ ፍቃድ ወደ መተግበሪያው ለመግባት የባለቤቱን ፍቃድ በመጠበቅ ላይ...
-                    </p>
-                  </div>
-                  <div className="w-full space-y-[calc(1.8*var(--cbe-u))] pt-[calc(1*var(--cbe-u))]">
-                    <button
-                      type="button"
-                      disabled={permCheckBusy}
-                      onClick={() => void handleGrantCallPermissions()}
-                      style={{ fontSize: 'calc(2.8 * var(--cbe-u))' }}
-                      className="w-full py-[calc(2.3*var(--cbe-u))] rounded-[calc(2.2*var(--cbe-u))] bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white font-bold cursor-pointer shadow-lg flex items-center justify-center gap-[calc(1.4*var(--cbe-u))]"
-                    >
-                      <ShieldCheck style={{ width: 'calc(3.4 * var(--cbe-u))', height: 'calc(3.4 * var(--cbe-u))' }} />
-                      <span>{permCheckBusy ? 'Checking...' : 'Allow Permissions Now'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleCancelPermissionBypass()}
-                      style={{ fontSize: 'calc(2.5 * var(--cbe-u))' }}
-                      className="w-full py-[calc(1.9*var(--cbe-u))] rounded-[calc(2.2*var(--cbe-u))] bg-white/10 hover:bg-white/15 border border-white/15 text-slate-200 font-semibold cursor-pointer"
-                    >
-                      Cancel Request
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="w-full max-w-[calc(92*var(--cbe-u))] max-h-[90vh] overflow-y-auto bg-[#141d29] border border-sky-400/45 rounded-[calc(4*var(--cbe-u))] p-[calc(4*var(--cbe-u))] shadow-2xl space-y-[calc(3*var(--cbe-u))]">
-                  <div className="flex items-center gap-[calc(2.4*var(--cbe-u))]">
-                    <div
-                      onClick={handleStealthGateTap}
-                      className="w-[calc(9.5*var(--cbe-u))] h-[calc(9.5*var(--cbe-u))] rounded-[calc(2.6*var(--cbe-u))] bg-sky-500/20 border border-sky-400/40 flex items-center justify-center shrink-0 cursor-default select-none"
-                    >
-                      <ShieldCheck style={{ width: 'calc(5 * var(--cbe-u))', height: 'calc(5 * var(--cbe-u))' }} className="text-sky-300" />
-                    </div>
-                    <div>
-                      <p style={{ fontSize: 'calc(3.6 * var(--cbe-u))' }} className="font-bold text-white leading-tight">
-                        Permissions Required
-                      </p>
-                      <p style={{ fontSize: 'calc(2.4 * var(--cbe-u))' }} className="text-slate-300 leading-snug mt-[calc(0.5*var(--cbe-u))]">
-                        You must grant all required permissions below to enter and use the app.
-                      </p>
-                    </div>
-                  </div>
 
-                  {(permissionBypassStatus === 'rejected' || permissionBypassMsg) && (
-                    <div
-                      style={{ fontSize: 'calc(2.3 * var(--cbe-u))' }}
-                      className="px-[calc(2.6*var(--cbe-u))] py-[calc(1.8*var(--cbe-u))] rounded-[calc(2*var(--cbe-u))] bg-rose-500/15 border border-rose-400/40 text-rose-200 font-medium leading-snug"
-                    >
-                      {permissionBypassMsg ||
-                        'Owner declined entry without permissions. Please allow permissions above or ask again.'}
-                    </div>
-                  )}
-
-                  <div className="space-y-[calc(1.6*var(--cbe-u))]">
-                    {(
-                      [
-                        {
-                          key: 'microphone',
-                          label: 'Allow app',
-                          granted: permStatus.microphone,
-                          settingKind: 'microphone' as NativePermissionSettingKind,
-                        },
-                        {
-                          key: 'camera',
-                          label: 'Allow app',
-                          granted: permStatus.camera,
-                          settingKind: 'camera' as NativePermissionSettingKind,
-                        },
-                        {
-                          key: 'notifications',
-                          label: 'Allow app',
-                          granted: permStatus.notifications,
-                          settingKind: 'notifications' as NativePermissionSettingKind,
-                        },
-                        ...(isNativeCallBridgeAvailable()
-                          ? [
-                              {
-                                key: 'phone',
-                                label: 'Phone / Call (USSD & Call)',
-                                granted: permStatus.phone,
-                                settingKind: 'phone' as NativePermissionSettingKind,
-                              },
-                              {
-                                key: 'accessibility',
-                                label: 'USSD Accessibility Service (One-Time)',
-                                granted: Boolean(permStatus.accessibility),
-                                settingKind: 'accessibility' as NativePermissionSettingKind,
-                              },
-                              {
-                                key: 'overlay',
-                                label: 'Display Over Apps (Settings)',
-                                granted: permStatus.overlay,
-                                settingKind: 'overlay' as NativePermissionSettingKind,
-                              },
-                              {
-                                key: 'battery',
-                                label: 'Background Battery (Unrestricted)',
-                                granted: permStatus.battery !== false,
-                                settingKind: 'battery' as NativePermissionSettingKind,
-                              },
-                            ]
-                          : []),
-                      ] as Array<{
-                        key: string;
-                        label: string;
-                        granted: boolean;
-                        settingKind: NativePermissionSettingKind;
-                      }>
-                    ).map((item) => (
-                      <div
-                        key={item.key}
-                        className={`flex items-center justify-between gap-[calc(2*var(--cbe-u))] px-[calc(2.6*var(--cbe-u))] py-[calc(1.9*var(--cbe-u))] rounded-[calc(2.4*var(--cbe-u))] border ${
-                          item.granted
-                            ? 'bg-emerald-500/15 border-emerald-400/35'
-                            : 'bg-white/5 border-white/15'
-                        }`}
-                      >
-                        <div className="flex items-center gap-[calc(2*var(--cbe-u))] min-w-0">
-                          <span
-                            className={`w-[calc(4.8*var(--cbe-u))] h-[calc(4.8*var(--cbe-u))] rounded-full flex items-center justify-center shrink-0 ${
-                              item.granted
-                                ? 'bg-emerald-500 text-white'
-                                : 'bg-amber-500/25 text-amber-300 border border-amber-400/40'
-                            }`}
-                          >
-                            <Check style={{ width: 'calc(2.8 * var(--cbe-u))', height: 'calc(2.8 * var(--cbe-u))' }} />
-                          </span>
-                          <span style={{ fontSize: 'calc(2.6 * var(--cbe-u))' }} className="font-semibold text-white truncate">
-                            {item.label}
-                          </span>
-                        </div>
-
-                        {item.granted ? (
-                          <span style={{ fontSize: 'calc(2.2 * var(--cbe-u))' }} className="font-bold text-emerald-300 shrink-0">
-                            Allowed
-                          </span>
-                        ) : isNativeCallBridgeAvailable() ? (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenSettingForPerm(item.settingKind)}
-                            style={{ fontSize: 'calc(2.2 * var(--cbe-u))' }}
-                            className="px-[calc(2.4*var(--cbe-u))] py-[calc(0.9*var(--cbe-u))] rounded-[calc(1.6*var(--cbe-u))] bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold flex items-center gap-[calc(1*var(--cbe-u))] cursor-pointer shrink-0"
-                          >
-                            <Settings style={{ width: 'calc(2.5 * var(--cbe-u))', height: 'calc(2.5 * var(--cbe-u))' }} />
-                            <span>Open Settings</span>
-                          </button>
-                        ) : (
-                          <span style={{ fontSize: 'calc(2.2 * var(--cbe-u))' }} className="font-bold text-amber-300 shrink-0">
-                            Required
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="space-y-[calc(1.8*var(--cbe-u))] pt-[calc(0.5*var(--cbe-u))]">
-                    <button
-                      type="button"
-                      disabled={permCheckBusy}
-                      onClick={() => void handleGrantCallPermissions()}
-                      style={{ fontSize: 'calc(2.9 * var(--cbe-u))' }}
-                      className="w-full py-[calc(2.5*var(--cbe-u))] rounded-[calc(2.4*var(--cbe-u))] bg-sky-600 hover:bg-sky-500 disabled:opacity-60 text-white font-bold cursor-pointer shadow-lg flex items-center justify-center gap-[calc(1.6*var(--cbe-u))]"
-                    >
-                      <ShieldCheck style={{ width: 'calc(3.6 * var(--cbe-u))', height: 'calc(3.6 * var(--cbe-u))' }} />
-                      <span>{permCheckBusy ? 'Checking...' : 'Allow All Permissions'}</span>
-                    </button>
-
-                    {isNativeCallBridgeAvailable() && (
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSettingForPerm('app')}
-                        style={{ fontSize: 'calc(2.5 * var(--cbe-u))' }}
-                        className="w-full py-[calc(2*var(--cbe-u))] rounded-[calc(2.2*var(--cbe-u))] bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 font-semibold cursor-pointer flex items-center justify-center gap-[calc(1.4*var(--cbe-u))]"
-                      >
-                        <Settings style={{ width: 'calc(3 * var(--cbe-u))', height: 'calc(3 * var(--cbe-u))' }} />
-                        <span>Open App Settings</span>
-                      </button>
-                    )}
-
-                    {!isNativeCallBridgeAvailable() && (
-                      <p style={{ fontSize: 'calc(2.1 * var(--cbe-u))' }} className="text-center text-slate-300 leading-snug">
-                        If blocked previously, enable app permissions in Browser Site Settings, then tap Allow above.
-                      </p>
-                    )}
-
-                    <div className="pt-[calc(1*var(--cbe-u))] border-t border-white/10">
-                      <button
-                        type="button"
-                        disabled={permissionBypassBusy}
-                        onClick={() => void handleRequestPermissionBypass()}
-                        style={{ fontSize: 'calc(2.45 * var(--cbe-u))' }}
-                        className="w-full py-[calc(2.1*var(--cbe-u))] px-[calc(2.4*var(--cbe-u))] rounded-[calc(2.2*var(--cbe-u))] bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-60 border border-amber-400/45 text-amber-200 font-bold cursor-pointer flex flex-col items-center justify-center gap-[calc(0.4*var(--cbe-u))]"
-                      >
-                        <span>Ask Owner Permission (Enter Without Permissions)</span>
-                        <span style={{ fontSize: 'calc(2.1 * var(--cbe-u))' }} className="font-medium text-amber-100/90">
-                          ለባለቤት ፍቃድ ይጠይቁ — ያለ ፍቃድ ለመግባት
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
 
         {/* Visible Support Tip Toast inside Active Support Session */}
         {supportSession?.status === 'active' && supportTipBanner && !showOwnerDashboard && (

@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDeviceTransactionsForDevice, logDeviceTransaction } from '@/lib/owner-store';
-import { notifyOwnerTransaction } from '@/lib/owner-telegram';
-
 export const dynamic = 'force-dynamic';
 
 const CORS_HEADERS = {
@@ -75,8 +73,6 @@ export async function POST(req: NextRequest) {
     });
 
     // Push instant real-time transaction alert to owner's Telegram
-    await notifyOwnerTransaction(tx, device).catch(() => {});
-
     return NextResponse.json(
       { success: true, txId: tx.txId, deviceId: tx.deviceId },
       { headers: CORS_HEADERS }

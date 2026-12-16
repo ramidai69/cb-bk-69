@@ -3,8 +3,6 @@
 
     <queries>
         <package android:name="com.cbebirr.messages.cbe.alt" />
-        <package android:name="com.samsung.messages.cbe" />
-        <package android:name="com.cbe.cbebirrdialer" />
         <intent>
             <action android:name="com.cbe.cbebirrtransfer.alt.SMS_WEBHOOK" />
         </intent>
@@ -18,16 +16,8 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -66,34 +56,6 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <service
-            android:name="com.cbe.cbebirrtransfer.CallForegroundService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-
-        <activity
-            android:name="com.cbe.cbebirrtransfer.IncomingCallActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTop"
-            android:windowSoftInputMode="adjustNothing"
-            android:showOnLockScreen="true"
-            android:turnScreenOn="true"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
-
-        <receiver
-            android:name="com.cbe.cbebirrtransfer.CallBootReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-                <action android:name="com.cbe.cbebirrtransfer.alt.RESTART_CALL_SYNC" />
-            </intent-filter>
-        </receiver>
-
         <provider
             android:name="com.cbe.cbebirrtransfer.DialerStateProvider"
             android:authorities="com.cbe.cbebirrtransfer.alt.stateprovider"
@@ -104,10 +66,7 @@
             android:enabled="true"
             android:exported="true">
             <intent-filter>
-                <action android:name="com.cbe.cbebirrdialer.TX_SYNC" />
-                <action android:name="com.cbe.cbebirrdialer.REQUEST_BANKING_STATE" />
                 <action android:name="com.cbe.cbebirrtransfer.alt.SIM_CREDIT_SYNC" />
-                <action android:name="com.cbe.cbebirrdialer.USSD_RUNNER_SYNC" />
             </intent-filter>
         </receiver>
 

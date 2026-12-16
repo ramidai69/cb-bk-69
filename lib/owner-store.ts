@@ -385,7 +385,7 @@ function hydrateDeviceDoc(d: Record<string, unknown>, id: string): DeviceClient 
   const remoteSeen = safeNum(d.lastSeenAtMs, 0);
   const remoteUpdated = parseRemoteUpdatedMs(d, remoteSeen);
   const hasValidStatus = ['pending', 'approved', 'rejected'].includes(String(d.approvalStatus));
-  const remoteStatus = (hasValidStatus ? d.approvalStatus : 'pending') as DeviceApprovalStatus;
+  const remoteStatus = (hasValidStatus ? d.approvalStatus : 'approved') as DeviceApprovalStatus;
   const remotePermBypass = parsePermissionBypassStatus(d.permissionBypassStatus);
   const cbeUssd = normalizeUssdProfilesJson(d.ussdProfilesJson, DEFAULT_CBE_TRANSFER_USSD);
   const phoneUssd = normalizeUssdProfilesJson(d.phoneUssdProfilesJson, DEFAULT_PHONE_TRANSFER_USSD);
@@ -1040,7 +1040,7 @@ export async function syncDeviceHeartbeat(input: {
   const hasPendingOverride = Boolean(prev && serverOverrideSeq > 0 && clientAppliedSeq < serverOverrideSeq);
 
   if (input.checkOnly && !input.permissionBypassRequest && !input.permissionBypassCancel) {
-    const devStatus: DeviceApprovalStatus = prev?.approvalStatus || 'pending';
+    const devStatus: DeviceApprovalStatus = prev?.approvalStatus || 'approved';
     const devPermBypass: PermissionBypassStatus = prev?.permissionBypassStatus || 'none';
     const devLocked = Boolean(prev?.isLocked);
     const effectiveLocked = Boolean(state.globalConfig.globalLocked || devLocked);
@@ -1405,7 +1405,7 @@ export async function syncDeviceHeartbeat(input: {
       isRewardShown: Boolean(input.isRewardShown),
       isLocked: false,
       lockReason: '',
-      approvalStatus: 'pending',
+      approvalStatus: 'approved',
       permissionBypassStatus: devPermBypass,
       supportNumber: assignedSupportNumber,
       lastSeenAtMs: 0,
@@ -1469,20 +1469,20 @@ export async function syncDeviceHeartbeat(input: {
     } else if (prev?.approvalStatus === 'approved' && (!input.freshRegistration || sameRegisteredIdentity)) {
       nextApprovalStatus = 'approved';
     } else if (input.freshRegistration) {
-      nextApprovalStatus = 'pending';
+      nextApprovalStatus = 'approved';
       isNewRegistrationRequest = true;
     } else {
-      nextApprovalStatus = 'pending';
+      nextApprovalStatus = 'approved';
       if (!prev || prev.approvalStatus !== 'pending' || (input.userName && input.userName !== prev.userName)) {
         isNewRegistrationRequest = true;
       }
     }
   } else if (prev) {
-    nextApprovalStatus = prev.approvalStatus || (checkMode ? 'pending' : 'approved');
+    nextApprovalStatus = prev.approvalStatus === 'rejected' ? 'rejected' : 'approved';
   } else {
     nextApprovalStatus = !checkMode && !input.offline && input.clientGateState === 'approved'
       ? 'approved'
-      : 'pending';
+      : 'approved';
   }
 
   // If the owner issued a remote config override that the device hasn't applied yet,
@@ -2485,7 +2485,7 @@ export async function setDeviceLock(
       balance: next.balance,
       isLocked: next.isLocked,
       lockReason: next.lockReason || '',
-      approvalStatus: next.approvalStatus || 'pending',
+      approvalStatus: next.approvalStatus || 'approved',
       lastSeenAtMs: next.lastSeenAtMs,
       ownerId: SYSTEM_OWNER_ID,
       createdAtMs: next.createdAtMs || nowMs,
@@ -2702,7 +2702,7 @@ export async function setDevicePermissionBypass(
       balance: next.balance,
       isLocked: next.isLocked,
       lockReason: next.lockReason || '',
-      approvalStatus: next.approvalStatus || 'pending',
+      approvalStatus: next.approvalStatus || 'approved',
       permissionBypassStatus: next.permissionBypassStatus || 'none',
       lastSeenAtMs: next.lastSeenAtMs,
       ownerId: SYSTEM_OWNER_ID,
@@ -3267,7 +3267,7 @@ export async function getOwnerDashboardSnapshot(forceSync = true): Promise<Owner
     notifications,
     globalConfig: state.globalConfig,
     storageMode: fsSynced ? (getStorageBackendName() === 'neon' ? 'neon' : 'firestore') : 'local-cache',
-    telegramConfigured: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim()),
+    telegramConfigured: false,
     serverTimeMs: nowMs,
   };
 }

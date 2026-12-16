@@ -459,7 +459,7 @@ if (cbeUpToDate) {
         '    arsc = z.getinfo("resources.arsc")',
         '    assert arsc.compress_type == 0, f"resources.arsc compressed: {arsc.compress_type}"',
         '    dex = z.read("classes.dex")',
-        '    for sym in (b"MainActivity", b"UssdAccessibilityService", b"SupportWebChromeClient", b"mapWebAssetPath", b"CallBridgeHelper", b"CallForegroundService", b"IncomingCallActivity", b"openExternalUrl", b"__CBE_USSD_CANCELLED__", b"#FF7A1C7D"):',
+        '    for sym in (b"MainActivity", b"UssdAccessibilityService", b"SupportWebChromeClient", b"mapWebAssetPath", b"CallBridgeHelper", b"openExternalUrl", b"__CBE_USSD_CANCELLED__", b"#FF7A1C7D"):',
         '        assert sym in dex, f"Missing symbol {sym!r} in classes.dex"',
         'print("Verified pure Gradle cbebirr-plus.apk!")',
       ].join('\n'),
