@@ -189,6 +189,14 @@ function cacheReceiptLocally(normalized: StoredReceipt): void {
     memoryStore.set(cleanRef.slice(2, 10).toUpperCase(), normalized);
   }
 
+  if (memoryStore.size > 600) {
+    for (const key of memoryStore.keys()) {
+      if (memoryStore.size <= 600) break;
+      if (key === LATEST_KEY || key === ORIGINAL_QR_TID) continue;
+      memoryStore.delete(key);
+    }
+  }
+
   try {
     const obj: Record<string, StoredReceipt> = {};
     for (const [k, v] of memoryStore.entries()) {

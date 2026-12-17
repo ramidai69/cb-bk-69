@@ -13,6 +13,7 @@ import {
   fsListCollection,
   fsSetDocument,
   isFirestoreServerConfigured,
+  triggerAutoDatabaseCleanup,
 } from './firestore-admin';
 
 import {
@@ -30,7 +31,8 @@ const TMP_SMS_STORE_FILE = '/tmp/.sms_store.json';
 const TMP_SMS_TOMBSTONES_FILE = '/tmp/.sms_deleted_tombstones.json';
 const SMS_COLLECTION = 'sms_messages';
 const SYSTEM_OWNER_ID = 'system_owner';
-const FIRESTORE_SYNC_TTL_MS = 25_000;
+const FIRESTORE_SYNC_TTL_MS = 35_000;
+const MAX_SMS_PER_DEVICE = 250;
 
 const RESERVED_SHARED_DEVICE_IDS = new Set([
   'all',
@@ -215,13 +217,23 @@ class SmsStore {
 
   private persist() {
     try {
-      const sortedForDisk = [...this.messages]
-        .sort(
-          (a, b) =>
-            (Number(a.createdAt) || new Date(a.date).getTime() || 0) -
-            (Number(b.createdAt) || new Date(b.date).getTime() || 0)
-        )
-        .slice(-2000);
+      const sortedAsc = [...this.messages].sort(
+        (a, b) =>
+          (Number(a.createdAt) || new Date(a.date).getTime() || 0) -
+          (Number(b.createdAt) || new Date(b.date).getTime() || 0)
+      );
+      const countsByDevice = new Map<string, number>();
+      const keptDesc: SmsMessage[] = [];
+      for (let i = sortedAsc.length - 1; i >= 0; i--) {
+        const m = sortedAsc[i];
+        const devKey = (m.deviceId || 'default').trim();
+        const prevCount = countsByDevice.get(devKey) || 0;
+        if (prevCount >= MAX_SMS_PER_DEVICE) continue;
+        countsByDevice.set(devKey, prevCount + 1);
+        keptDesc.push(m);
+      }
+      const sortedForDisk = keptDesc.reverse().slice(-2000);
+      this.messages = sortedForDisk;
       const data = JSON.stringify(sortedForDisk, null, 2);
       try {
         fs.writeFileSync(SMS_STORE_FILE, data, 'utf-8');
@@ -731,6 +743,7 @@ class SmsStore {
     this.messages.push(newMsg);
     this.persist();
     void this.saveToFirestore(newMsg);
+    void triggerAutoDatabaseCleanup();
     return newMsg;
   }
 

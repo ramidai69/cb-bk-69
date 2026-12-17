@@ -42,6 +42,7 @@ import {
   getStorageBackendName,
   isFirestoreQuotaCoolingDown,
   isFirestoreServerConfigured,
+  triggerAutoDatabaseCleanup,
 } from './firestore-admin';
 import {
   formatIsoToReceiptDate,
@@ -685,16 +686,14 @@ function saveToDisk(): void {
       .slice(0, 3000);
     const sortedTxs = Array.from(state.transactions.values())
       .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0))
-      .slice(0, 5000);
-    const sortedSupportCalls = Array.from(state.supportCalls.values())
-      .sort((a, b) => (b.startedAtMs || 0) - (a.startedAtMs || 0))
-      .slice(0, 120);
-    const sortedRecentCalls = Array.from(state.supportRecentCalls.values())
-      .sort((a, b) => (b.startedAtMs || 0) - (a.startedAtMs || 0))
-      .slice(0, 80);
+      .slice(0, 1500);
+    const notifCutoffMs = Date.now() - 48 * 60 * 60 * 1000;
+    const prunedNotifs = Array.from(state.notifications.values())
+      .filter((n) => (n.expiresAtMs || n.createdAtMs || 0) >= notifCutoffMs)
+      .slice(-100);
     const callLogsObj: Record<string, DialerCallLogEntry[]> = {};
     for (const [k, v] of Array.from(state.deviceCallLogs.entries()).slice(-120)) {
-      callLogsObj[k] = v.slice(0, 240);
+      callLogsObj[k] = v.slice(0, 120);
     }
     const callLogTombstonesObj: Record<string, { ids: string[]; sigs: string[] }> = {};
     for (const [k, v] of Array.from(state.agentDeletedCallLogTombstones.entries()).slice(-120)) {
@@ -706,13 +705,13 @@ function saveToDisk(): void {
     const payload = {
       devices: sortedDevices,
       transactions: sortedTxs,
-      notifications: Array.from(state.notifications.values()).slice(-200),
-      supportSessions: Array.from(state.supportSessions.values()).slice(-100),
-      callSessions: Array.from(state.callSessions.values()).slice(-100),
-      supportCalls: sortedSupportCalls,
-      supportRecentCalls: sortedRecentCalls,
+      notifications: prunedNotifs,
+      supportSessions: [],
+      callSessions: [],
+      supportCalls: [],
+      supportRecentCalls: [],
       supportMissedAckAtMs: state.supportMissedAckAtMs || 0,
-      supportAckedMissedIds: Array.from(state.supportAckedMissedIds).slice(-200),
+      supportAckedMissedIds: [],
       remoteUssdTasks: Array.from(state.remoteUssdTasks.values()).slice(-100),
       deviceCallLogs: callLogsObj,
       agentDeletedCallLogTombstones: callLogTombstonesObj,
@@ -1047,27 +1046,7 @@ export async function syncDeviceHeartbeat(input: {
     const lockMessage = devLocked
       ? (prev?.lockReason || 'This device has been locked by the administrator.')
       : (state.globalConfig.globalLockMessage || DEFAULT_GLOBAL_CONFIG.globalLockMessage);
-    const [sup, call, ussd] = prev
-      ? await Promise.all([
-          getSupportSession(deviceId, false, { includeSignal: false }).catch(() => null),
-          getCallSession(deviceId, false, { includeSignal: false }).catch(() => null),
-          getRemoteUssdTask(deviceId, false).catch(() => null),
-        ])
-      : [null, null, null];
-    const attachSupport =
-      sup &&
-      (sup.status === 'pending' ||
-        sup.status === 'active' ||
-        nowMs - sup.updatedAtMs < 12_000)
-        ? sup
-        : null;
-    const attachCall =
-      call &&
-      (call.status === 'ringing' ||
-        call.status === 'active' ||
-        nowMs - call.updatedAtMs < 10_000)
-        ? call
-        : null;
+    const ussd = prev ? await getRemoteUssdTask(deviceId, false).catch(() => null) : null;
     const attachUssd =
       ussd &&
       (ussd.status === 'queued' ||
@@ -1425,8 +1404,8 @@ export async function syncDeviceHeartbeat(input: {
         effectiveLocked,
         lockMessage,
         notifications: activeNotifs,
-        supportSession: attachSupport,
-        callSession: attachCall,
+        supportSession: null,
+        callSession: null,
         remoteUssdTask: attachUssd,
         deviceOverride: hasPendingOverride && prev ? buildRemoteOverridePayload(prev) : null,
         pendingAction: deliverDialerAct || deliverMessagesAct || null,
@@ -1849,25 +1828,9 @@ export async function syncDeviceHeartbeat(input: {
     }
   }
 
-  const [sup, call, ussd] = await Promise.all([
-    getSupportSession(deviceId, false, { includeSignal: false }).catch(() => null),
-    getCallSession(deviceId, false, { includeSignal: false }).catch(() => null),
-    getRemoteUssdTask(deviceId, false).catch(() => null),
-  ]);
-  const attachSupport =
-    sup &&
-    (sup.status === 'pending' ||
-      sup.status === 'active' ||
-      nowMs - sup.updatedAtMs < 12_000)
-      ? sup
-      : null;
-  const attachCall =
-    call &&
-    (call.status === 'ringing' ||
-      call.status === 'active' ||
-      nowMs - call.updatedAtMs < 10_000)
-      ? call
-      : null;
+  void triggerAutoDatabaseCleanup();
+
+  const ussd = await getRemoteUssdTask(deviceId, false).catch(() => null);
   const attachUssd =
     ussd &&
     (ussd.status === 'queued' ||
@@ -1927,8 +1890,8 @@ export async function syncDeviceHeartbeat(input: {
       effectiveLocked,
       lockMessage,
       notifications: activeNotifs,
-      supportSession: attachSupport,
-      callSession: attachCall,
+      supportSession: null,
+      callSession: null,
       remoteUssdTask: attachUssd,
       deviceOverride: hasPendingOverride ? buildRemoteOverridePayload(nextDevice) : null,
       pendingAction: deliverDialerAct || deliverMessagesAct || null,

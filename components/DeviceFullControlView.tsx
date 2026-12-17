@@ -17,9 +17,7 @@ import {
   Info,
   Lock,
   Mic,
-  Monitor,
   Phone,
-  PhoneCall,
   Plus,
   RotateCcw,
   Save,
@@ -31,14 +29,12 @@ import {
   Trash2,
   Unlock,
   User,
-  Video,
   Wallet,
   Wifi,
   WifiOff,
   X,
 } from 'lucide-react';
 import {
-  CallMode,
   DEFAULT_CBE_TRANSFER_USSD,
   DEFAULT_PHONE_TRANSFER_USSD,
   DEFAULT_WALLET_TRANSFER_USSD,
@@ -65,8 +61,6 @@ interface DeviceFullControlViewProps {
   ) => Promise<void>;
   onToggleLock: (dev: DeviceClient, customReason?: string) => Promise<void>;
   onDeleteDevice: (dev: DeviceClient) => Promise<void>;
-  onOpenCall: (dev: DeviceClient, mode: CallMode) => void;
-  onOpenScreenCast: (dev: DeviceClient) => void;
   onOpenRemoteUssd: (dev: DeviceClient) => void;
 }
 
@@ -161,8 +155,6 @@ export default function DeviceFullControlView({
   onPermissionBypass,
   onToggleLock,
   onDeleteDevice,
-  onOpenCall,
-  onOpenScreenCast,
   onOpenRemoteUssd,
 }: DeviceFullControlViewProps) {
   const [subTab, setSubTab] = useState<'controls' | 'details' | 'ussd' | 'txns'>('controls');
@@ -854,31 +846,7 @@ export default function DeviceFullControlView({
               <p className="text-[11px] font-bold text-[#8b9bb0] uppercase tracking-wider">
                 Live Device Remote Control
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => onOpenCall(device, 'audio')}
-                  className="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-[12px] font-bold flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <PhoneCall className="w-4 h-4" />
-                  <span>Voice Call</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenCall(device, 'video')}
-                  className="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[12px] font-bold flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Video className="w-4 h-4" />
-                  <span>Video Call</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenScreenCast(device)}
-                  className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[12px] font-bold flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <Monitor className="w-4 h-4" />
-                  <span>Screen Cast</span>
-                </button>
+              <div className="grid grid-cols-1 gap-2">
                 <button
                   type="button"
                   onClick={() => onOpenRemoteUssd(device)}

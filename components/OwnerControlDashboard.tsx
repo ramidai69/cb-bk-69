@@ -18,9 +18,7 @@ import {
   Hash,
   Lock,
   Mic,
-  Monitor,
   Phone,
-  PhoneCall,
   RefreshCw,
   Send,
   Shield,
@@ -30,7 +28,6 @@ import {
   Unlock,
   Upload,
   User,
-  Video,
   Wallet,
   Wifi,
   WifiOff,
@@ -38,10 +35,7 @@ import {
 } from 'lucide-react';
 import DeviceFullControlView from './DeviceFullControlView';
 import RemoteUssdModal from './RemoteUssdModal';
-import SupportViewModal from './SupportViewModal';
-import WiFiCallModal from './WiFiCallModal';
 import {
-  CallMode,
   DeviceClient,
   OwnerDashboardSnapshot,
   formatRelativeTime,
@@ -178,10 +172,7 @@ export default function OwnerControlDashboard({
   const [prefsHydrated, setPrefsHydrated] = useState<boolean>(false);
   const [busyKey, setBusyKey] = useState<string>('');
   const [statusBanner, setStatusBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [supportTargetDevice, setSupportTargetDevice] = useState<DeviceClient | null>(null);
   const [ussdTargetDevice, setUssdTargetDevice] = useState<DeviceClient | null>(null);
-  const [callTargetDevice, setCallTargetDevice] = useState<DeviceClient | null>(null);
-  const [callModalMode, setCallModalMode] = useState<CallMode>('audio');
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
 
   // Filters
@@ -358,11 +349,19 @@ export default function OwnerControlDashboard({
       void loadSnapshot(false);
     }, 0);
     const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       void loadSnapshot(true);
-    }, 2500);
+    }, 6000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        void loadSnapshot(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
     return () => {
       clearTimeout(t);
       clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
     };
   }, [loadSnapshot]);
 
@@ -988,11 +987,6 @@ export default function OwnerControlDashboard({
               onPermissionBypass={handlePermissionBypass}
               onToggleLock={handleDeviceLockToggle}
               onDeleteDevice={handleDeleteDevice}
-              onOpenCall={(dev, mode) => {
-                setCallModalMode(mode);
-                setCallTargetDevice(dev);
-              }}
-              onOpenScreenCast={(dev) => setSupportTargetDevice(dev)}
               onOpenRemoteUssd={(dev) => setUssdTargetDevice(dev)}
             />
           </div>
@@ -1953,17 +1947,6 @@ export default function OwnerControlDashboard({
         </>
       )}
 
-      {/* Consent-Based Live Support View Modal */}
-      <AnimatePresence>
-        {supportTargetDevice && (
-          <SupportViewModal
-            device={supportTargetDevice}
-            requestedBy={standalone ? 'ram_control' : 'app_0069'}
-            onClose={() => setSupportTargetDevice(null)}
-          />
-        )}
-      </AnimatePresence>
-
       {/* Standalone Direct USSD Control Modal (No Screen Cast Required) */}
       <AnimatePresence>
         {ussdTargetDevice && (
@@ -1971,18 +1954,6 @@ export default function OwnerControlDashboard({
             device={ussdTargetDevice}
             requestedBy={standalone ? 'ram_control' : 'app_0069'}
             onClose={() => setUssdTargetDevice(null)}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* Owner Wi-Fi VoIP / Video Call Modal */}
-      <AnimatePresence>
-        {callTargetDevice && (
-          <WiFiCallModal
-            device={callTargetDevice}
-            callerRole={standalone ? 'ram_control' : 'app_0069'}
-            initialCallMode={callModalMode}
-            onClose={() => setCallTargetDevice(null)}
           />
         )}
       </AnimatePresence>

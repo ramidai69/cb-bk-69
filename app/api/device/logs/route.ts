@@ -2,9 +2,47 @@ import { NextRequest, NextResponse } from 'next/server';
 import { DialerCallLogEntry } from '@/lib/owner-types';
 import { saveDeviceCallLogs, syncDeviceHeartbeat, upsertRemoteCallLogEntry } from '@/lib/owner-store';
 import { isValidServerDeviceId, smsStore } from '@/lib/sms-store';
-import { buildSupportCorsHeaders } from '@/lib/support-auth';
 
 export const dynamic = 'force-dynamic';
+
+function buildSupportCorsHeaders(req: NextRequest): Record<string, string> {
+  const origin = (req.headers.get('origin') || '').trim();
+  let allowedOrigin = '';
+  if (origin) {
+    try {
+      const host = new URL(origin).hostname.toLowerCase();
+      const appUrlHost = (() => {
+        try {
+          const appUrl = (process.env.NEXT_PUBLIC_APP_URL || '').trim();
+          return appUrl ? new URL(appUrl).hostname.toLowerCase() : '';
+        } catch {
+          return '';
+        }
+      })();
+      if (
+        host === 'appassets.androidplatform.net' ||
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host.endsWith('.run.app') ||
+        host.endsWith('.vercel.app') ||
+        host.endsWith('.netlify.app') ||
+        (appUrlHost && host === appUrlHost)
+      ) {
+        allowedOrigin = origin;
+      }
+    } catch {
+      allowedOrigin = '';
+    }
+  }
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, x-owner-pin, x-device-id',
+    'Cache-Control': 'no-store',
+    Vary: 'Origin',
+  };
+  if (allowedOrigin) headers['Access-Control-Allow-Origin'] = allowedOrigin;
+  return headers;
+}
 
 function sanitizePart(raw: unknown, maxLen: number): string {
   return String(raw ?? '')

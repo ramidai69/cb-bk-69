@@ -218,66 +218,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('notificationclick', (event) => {
-  const notifData = event.notification?.data || {};
-  const action = event.action || '';
   event.notification.close();
-
-  if (notifData.type === 'incoming_call') {
-    const callAction =
-      action === 'answer_call'
-        ? 'answer'
-        : action === 'decline_call'
-          ? 'decline'
-          : 'open';
-
-    event.waitUntil(
-      (async () => {
-        if ((callAction === 'decline' || callAction === 'answer') && notifData.deviceId) {
-          try {
-            await fetch('/api/owner/call', {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'x-device-id': String(notifData.deviceId),
-              },
-              body: JSON.stringify({
-                action: callAction,
-                deviceId: String(notifData.deviceId),
-              }),
-            });
-          } catch {}
-        }
-
-        const clientsArr = await self.clients.matchAll({
-          type: 'window',
-          includeUncontrolled: true,
-        });
-
-        for (const client of clientsArr) {
-          if ('postMessage' in client) {
-            client.postMessage({
-              type: 'INCOMING_CALL_ACTION',
-              action: callAction,
-              callId: notifData.callId || '',
-            });
-          }
-          if (callAction !== 'decline' && 'focus' in client) {
-            return client.focus();
-          }
-        }
-
-        if (callAction !== 'decline' && self.clients.openWindow) {
-          const qs = new URLSearchParams({
-            incomingCallId: String(notifData.callId || ''),
-            callAction,
-          });
-          return self.clients.openWindow(`/?${qs.toString()}`);
-        }
-        return undefined;
-      })()
-    );
-    return;
-  }
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientsArr) => {

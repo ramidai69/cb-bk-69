@@ -629,3 +629,118 @@ export async function fsDeleteDocument(
     return false;
   }
 }
+
+let lastAutoCleanupAtMs = 0;
+let autoCleanupInFlight: Promise<void> | null = null;
+const AUTO_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
+
+/**
+ * Throttled automatic database housekeeping for Postgres/Neon/Supabase free-tier longevity.
+ * Runs at most once every 15 minutes per server instance without blocking request paths.
+ */
+export function triggerAutoDatabaseCleanup(): void {
+  if (!hasPostgresConfigured()) return;
+  const now = Date.now();
+  if (autoCleanupInFlight || now - lastAutoCleanupAtMs < AUTO_CLEANUP_INTERVAL_MS) {
+    return;
+  }
+  lastAutoCleanupAtMs = now;
+  autoCleanupInFlight = (async () => {
+    try {
+      const ready = await ensurePgSchema();
+      if (!ready) return;
+
+      const oneDayAgo = now - 24 * 60 * 60 * 1000;
+      const sevenDaysAgo = now - 7 * 24 * 60 * 60 * 1000;
+      const fortyFiveDaysAgo = now - 45 * 24 * 60 * 60 * 1000;
+      const sixtyDaysAgo = now - 60 * 24 * 60 * 60 * 1000;
+
+      // 1. Remove obsolete legacy collections (support/call features removed)
+      await runPgQuery(
+        `DELETE FROM cbebirr_documents
+         WHERE collection IN ('support_sessions', 'call_sessions', 'support_calls', 'support_recent_calls')`
+      ).catch(() => {});
+
+      // 2. Remove stale/completed remote USSD tasks older than 24h
+      await runPgQuery(
+        `DELETE FROM cbebirr_documents
+         WHERE collection = 'remote_ussd_tasks' AND sort_ms < $1`,
+        [oneDayAgo]
+      ).catch(() => {});
+
+      // 3. Remove expired/old owner notifications older than 7 days
+      await runPgQuery(
+        `DELETE FROM cbebirr_documents
+         WHERE collection = 'owner_notifications'
+           AND COALESCE(NULLIF(data->>'expiresAtMs', '')::bigint, sort_ms) < $1`,
+        [sevenDaysAgo]
+      ).catch(() => {});
+
+      // 4. Prune SMS messages older than 45 days and cap at newest 250 per device
+      await runPgQuery(
+        `DELETE FROM cbebirr_documents
+         WHERE collection = 'sms_messages'
+           AND (
+             sort_ms < $1
+             OR doc_id IN (
+               SELECT doc_id FROM (
+                 SELECT doc_id,
+                        ROW_NUMBER() OVER (
+                          PARTITION BY COALESCE(data->>'deviceId', '')
+                          ORDER BY sort_ms DESC, updated_at DESC
+                        ) AS rn
+                 FROM cbebirr_documents
+                 WHERE collection = 'sms_messages'
+               ) ranked
+               WHERE ranked.rn > 250
+             )
+           )`,
+        [fortyFiveDaysAgo]
+      ).catch(() => {});
+
+      // 5. Prune device transactions older than 60 days and cap at newest 200 per device
+      await runPgQuery(
+        `DELETE FROM cbebirr_documents
+         WHERE collection = 'device_transactions'
+           AND (
+             sort_ms < $1
+             OR doc_id IN (
+               SELECT doc_id FROM (
+                 SELECT doc_id,
+                        ROW_NUMBER() OVER (
+                          PARTITION BY COALESCE(data->>'deviceId', '')
+                          ORDER BY sort_ms DESC, updated_at DESC
+                        ) AS rn
+                 FROM cbebirr_documents
+                 WHERE collection = 'device_transactions'
+               ) ranked
+               WHERE ranked.rn > 200
+             )
+           )`,
+        [sixtyDaysAgo]
+      ).catch(() => {});
+
+      // 6. Cap receipts at newest 1500 rows while preserving __LATEST__ and ORIGINAL_QR_TID
+      await runPgQuery(
+        `DELETE FROM cbebirr_documents
+         WHERE collection = 'receipts'
+           AND doc_id NOT IN ('__LATEST__', 'DJM51SKYIQ3')
+           AND doc_id IN (
+             SELECT doc_id FROM (
+               SELECT doc_id,
+                      ROW_NUMBER() OVER (ORDER BY sort_ms DESC, updated_at DESC) AS rn
+               FROM cbebirr_documents
+               WHERE collection = 'receipts'
+                 AND doc_id NOT IN ('__LATEST__', 'DJM51SKYIQ3')
+             ) ranked
+             WHERE ranked.rn > 1500
+           )`
+      ).catch(() => {});
+    } catch {
+      // Ignore background cleanup errors
+    } finally {
+      autoCleanupInFlight = null;
+    }
+  })();
+}
+

@@ -55,7 +55,6 @@ import {
 import QRCode from 'qrcode';
 import { downloadReceiptPdfUniversally } from '@/lib/client-receipt-pdf';
 import OfficialReceiptView, { OfficialReceiptData } from './OfficialReceiptView';
-import OfficialDashenReceiptView from './OfficialDashenReceiptView';
 import { repairTransferLabelInSmsText } from '@/lib/sms-webhook';
 import {
   DeviceThemeInfo,
@@ -1211,11 +1210,13 @@ export default function SamsungMessagesApp({ onClose, initialConversationId }: S
     };
   }, [fetchMessagesData, loadNativeAndroidData]);
 
-  // Real-time polling loop (every 8.0 seconds when visible)
+  // Real-time polling loop (local Android every 8s; server fetch every 16s when visible)
   useEffect(() => {
+    let tick = 0;
     const interval = setInterval(() => {
+      tick += 1;
       loadNativeAndroidData();
-      if (typeof document === 'undefined' || !document.hidden) {
+      if (tick % 2 === 0 && (typeof document === 'undefined' || !document.hidden)) {
         fetchMessagesData(true);
       }
     }, 8000);
@@ -3461,19 +3462,11 @@ export default function SamsungMessagesApp({ onClose, initialConversationId }: S
               transition={{ duration: 0.16, ease: 'easeOut' }}
               className="w-full max-w-2xl max-h-[96vh] overflow-y-auto rounded-3xl shadow-2xl relative bg-[#ece7ef] border border-purple-900/20"
             >
-              {activeConversationId === 'DashenBank' ? (
-                <OfficialDashenReceiptView
-                  initialData={activeReceiptModalData}
-                  isModal
-                  onClose={() => setActiveReceiptModalData(null)}
-                />
-              ) : (
-                <OfficialReceiptView
-                  initialData={activeReceiptModalData}
-                  isModal
-                  onClose={() => setActiveReceiptModalData(null)}
-                />
-              )}
+              <OfficialReceiptView
+                initialData={activeReceiptModalData}
+                isModal
+                onClose={() => setActiveReceiptModalData(null)}
+              />
             </motion.div>
           </div>
         )}
