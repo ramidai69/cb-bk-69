@@ -1,11 +1,11 @@
 {
-  "cbeVersionCode": 1002,
-  "cbeVersionName": "1.0.192",
-  "cbeApkSha256": "e6f4d7b38c7d450d75e0147637d1d535ffaf7b7fec344f7ce0e14e2aa76ee962",
-  "cbeApkSize": 6264914,
-  "webStamp": "646845affbe4dee4d8dc0a05b21b04dbf17d405a7dcb7ea4af4bbcc8f1178cc7",
-  "previousRunNumber": 1,
-  "runNumber": 2,
-  "commitSha": "357da2d34846",
-  "updatedAt": "2026-12-16T12:24:56.685Z"
+  "cbeVersionCode": 1003,
+  "cbeVersionName": "1.0.193",
+  "cbeApkSha256": "e274f29d8f95a6f200d3bae94afc74bdee48d6e140fd56abfcee8150a2561153",
+  "cbeApkSize": 3135153,
+  "webStamp": "8ea1f7f95f4e98dd054498376b7709627744e529595c337217bc8125a49766ea",
+  "previousRunNumber": 2,
+  "runNumber": 3,
+  "commitSha": "e1cccd9788e5",
+  "updatedAt": "2026-12-17T16:16:50.171Z"
 }
